@@ -11,7 +11,7 @@ Transports
 
 Tools registered
 ────────────────
-  extractLetterFields     Extract Verdantas letter template fields → JSON
+  fillLetterTemplate      Fill Verdantas letter template with values → base64 .docx
   analyzeDocuments        Bulk text extraction from 1–10 SharePoint files
   listSharePointFiles     List files in a SharePoint document library
   getDocumentMetadata     Lightweight metadata inspection (no text extraction)
@@ -41,29 +41,102 @@ logging.basicConfig(
 logger = logging.getLogger("verdantas-mcp")
 
 # ── Tool handlers (imported after logging is set up) ───────────────────────────
-from extract_letter_fields  import handle_extract_letter_fields,  EXTRACT_LETTER_FIELDS_SCHEMA
+from fill_letter_template   import handle_fill_letter_template,   FILL_LETTER_TEMPLATE_SCHEMA
 from get_document_metadata  import handle_get_document_metadata,   GET_METADATA_SCHEMA
 
 # ── FastMCP instance ───────────────────────────────────────────────────────────
 mcp = FastMCP("verdantas-mcp-server")
 
-# ── Tool: extractLetterFields ──────────────────────────────────────────────────
+# ── Tool: fillLetterTemplate ──────────────────────────────────────────────────
 
 @mcp.tool()
-async def extractLetterFields(documentUrl: str = "") -> dict:
+async def fillLetterTemplate(
+    documentUrl:          str = "",
+    letter_date:          str = "",
+    client_name:          str = "",
+    company_name:         str = "",
+    address:              str = "",
+    email:                str = "",
+    subject_line:         str = "",
+    project_number:       str = "",
+    letter_recipient:     str = "",
+    cover_letter_body:    str = "",
+    name_surname:         str = "",
+    job_title:            str = "",
+    contact_information:  str = "",
+    attachment_1_title:   str = "",
+    attachment_1_content: str = "",
+    attachment_2_title:   str = "",
+    attachment_2_content: str = "",
+    attachment_3_content: str = "",
+    attachment_4_content: str = "",
+    attachment_5_content: str = "",
+    attachment_6_content: str = "",
+    attachment_7_content: str = "",
+    attachment_8_content: str = "",
+) -> dict:
     """
-    Download a Verdantas letter template (.docx) from SharePoint and extract
-    its named input fields as structured JSON.
+    Download the Verdantas letter template (.docx) from SharePoint, replace all
+    placeholder fields with the supplied values, and return the completed document
+    as base64-encoded bytes.
 
-    Fields returned: client_name, company_name, address, email, subject_line,
-    project_number, letter_recipient, cover_letter_body, name_surname,
-    job_title, contact_information.
+    Omitted fields (left as empty string) are kept as their original placeholder
+    text in the document.
 
     Args:
-        documentUrl: SharePoint URL of the .docx template.
-                     Defaults to the standard Verdantas WithControls template.
+        documentUrl:          SharePoint URL of the .docx template (uses standard
+                              Verdantas template if omitted).
+        letter_date:          e.g. "May 25, 2026"
+        client_name:          Full name and designation, e.g. "Jane Smith, PE"
+        company_name:         Client company name
+        address:              Street, city/state/zip, phone — use \n between lines
+        email:                Client email address
+        subject_line:         Subject of the letter
+        project_number:       Project number / ID
+        letter_recipient:     Name after "Dear", e.g. "Ms. Smith"
+        cover_letter_body:    Full body text; use \n\n for paragraph breaks
+        name_surname:         Signatory full name
+        job_title:            Signatory job title
+        contact_information:  Signatory contact (email / phone)
+        attachment_1_title:   Title for Attachment 1
+        attachment_1_content: Body content for Attachment 1
+        attachment_2_title:   Title for Attachment 2
+        attachment_2_content: Body content for Attachment 2
+        attachment_3_content: Management Plan content
+        attachment_4_content: Team Qualifications content
+        attachment_5_content: Schedule content
+        attachment_6_content: Compliance Matrix content
+        attachment_7_content: Budget Approach content
+        attachment_8_content: Appendices content
     """
-    return await handle_extract_letter_fields({"documentUrl": documentUrl})
+    # Collect only non-empty fields into the dict the handler expects
+    fields = {
+        k: v for k, v in {
+            "letter_date":          letter_date,
+            "client_name":          client_name,
+            "company_name":         company_name,
+            "address":              address,
+            "email":                email,
+            "subject_line":         subject_line,
+            "project_number":       project_number,
+            "letter_recipient":     letter_recipient,
+            "cover_letter_body":    cover_letter_body,
+            "name_surname":         name_surname,
+            "job_title":            job_title,
+            "contact_information":  contact_information,
+            "attachment_1_title":   attachment_1_title,
+            "attachment_1_content": attachment_1_content,
+            "attachment_2_title":   attachment_2_title,
+            "attachment_2_content": attachment_2_content,
+            "attachment_3_content": attachment_3_content,
+            "attachment_4_content": attachment_4_content,
+            "attachment_5_content": attachment_5_content,
+            "attachment_6_content": attachment_6_content,
+            "attachment_7_content": attachment_7_content,
+            "attachment_8_content": attachment_8_content,
+        }.items() if v
+    }
+    return await handle_fill_letter_template({"documentUrl": documentUrl, "fields": fields})
 
 
 
@@ -111,7 +184,7 @@ async def health_check(request: Request) -> JSONResponse:
         "status":  "healthy",
         "service": "verdantas-mcp-server",
         "tools": [
-            "extractLetterFields",
+            "fillLetterTemplate",
             "analyzeDocuments",
             "listSharePointFiles",
             "getDocumentMetadata",
